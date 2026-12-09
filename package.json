@@ -1,0 +1,42 @@
+{
+  "name": "capy-review-mcp",
+  "version": "0.1.0",
+  "description": "Unofficial MCP server for Capy's pull request review agent: start a review, wait for it, read and triage the findings.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AksharP5/capy-review-mcp.git"
+  },
+  "keywords": [
+    "mcp",
+    "capy",
+    "code-review",
+    "pull-request"
+  ],
+  "type": "module",
+  "bin": {
+    "capy-review-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "bun build src/index.ts --target=node --outfile=dist/index.js && chmod 755 dist/index.js",
+    "typecheck": "tsc -p . && tsc -p test",
+    "test": "bun test",
+    "prepack": "bun run build"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/server": "2.5.0",
+    "@types/bun": "1.4.5",
+    "@types/node": "22.20.7",
+    "typescript": "7.0.2",
+    "zod": "4.6.7"
+  },
+  "prettier": {
+    "printWidth": 120
+  }
+}

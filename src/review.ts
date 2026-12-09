@@ -56,6 +56,9 @@ type Deps = Platform & { env: Record<string, string | undefined> };
 export const MISSING_KEY =
   "CAPY_API_KEY is not set for this MCP server. Ask the person to create a key in Capy under Settings, then API, and add it to the server's environment. Do not ask them to paste it in chat.";
 
+export const MALFORMED_KEY =
+  "CAPY_API_KEY is set for this MCP server but contains whitespace, a line break or a non-ASCII character, so it cannot be sent. Ask the person to set it to the key alone, with nothing before or after it. Do not ask them to paste it in chat.";
+
 async function waitForRound(
   api: CapyClient,
   platform: Platform,
@@ -161,19 +164,17 @@ function renderReview(
   if (status === "stale") return `${header}\nA newer commit replaced this round. Call review_pull_request again.`;
   if (status === "failed") {
     const failure = [round.failureReason, round.failureMessage].filter(Boolean).join(": ") || "no reason given";
-    return `${fenced(header, [cap(failure)])}\nTry again later. A rerun of the same commit is started from the pull request's page in Capy.`;
+    return `${fenced(header, [cap(failure)])}\nYou can call review_pull_request again once to retry; a new round costs credits. If it fails the same way, stop and tell the person, who can start a review from the pull request's page in Capy.`;
   }
   const { open, counts } = summarize(state?.findings ?? []);
   const summary = [
     header,
     round.headSha && `Reviewed commit ${round.headSha.slice(0, 7)}. If your local HEAD differs, push and review again.`,
     counts,
-    open.length > 0 && "Next: fix or triage each open finding, push, then call review_pull_request again.",
+    open.some((f) => f.kind === "issue") &&
+      "Next: fix or triage each open issue; a note names no defect and needs no fix. After you push a fix, call review_pull_request again. Without a new commit it reviews the same code again and charges again.",
   ];
-  const entries = [
-    ...(round.title ? [`Verdict: ${cap(round.title)}`] : []),
-    ...open.map((f) => findingText(f, true)),
-  ];
+  const entries = [...(round.title ? [`Verdict: ${cap(round.title)}`] : []), ...open.map((f) => findingText(f, true))];
   return fenced(summary.filter(Boolean).join("\n"), entries, "Triage the ones above, then call get_review.");
 }
 
@@ -181,7 +182,7 @@ function toToolError(error: unknown) {
   if (!(error instanceof CapyApiError)) return `Unexpected error (${error instanceof Error ? error.name : "unknown"}).`;
   const detail = JSON.stringify(cap(error.detail ?? "no reason given"));
   if (error.status === 0 || error.status >= 500)
-    return "Capy could not be reached. Call again later; a repeated call does not start a second review of the same commit.";
+    return "Capy could not be reached. Call get_review later to check the current state before you repeat this call; a review may already have started.";
   switch (error.status) {
     case 401:
       return "Capy rejected the API key (missing, revoked or expired). Ask the person to replace CAPY_API_KEY.";
@@ -208,7 +209,8 @@ export function createTools(deps: Deps) {
     body: (api: CapyClient, deadline: number) => Promise<string>,
   ): Promise<CallToolResult> => {
     const key = deps.env.CAPY_API_KEY;
-    if (!key || !KEY_PATTERN.test(key)) return { content: [{ type: "text", text: MISSING_KEY }], isError: true };
+    if (!key || !KEY_PATTERN.test(key))
+      return { content: [{ type: "text", text: key ? MALFORMED_KEY : MISSING_KEY }], isError: true };
     const start = deps.now();
     const call = { ...deps, key, signal, deadline: start + Math.max(waitS, MIN_DEADLINE_S) * 1000 };
     try {

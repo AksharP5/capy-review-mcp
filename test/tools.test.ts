@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createTools, MISSING_KEY } from "../src/review.ts";
+import { createTools, MALFORMED_KEY, MISSING_KEY } from "../src/review.ts";
 
 const KEY = "capy_test_key_0123456789";
 const PULL = { repo: "acme/app", pr_number: 12 };
@@ -230,12 +230,17 @@ describe("errors and key hygiene", () => {
     });
   }
 
-  test("a missing or malformed key is reported without calling Capy", async () => {
-    // Guards: a key with a newline reaching request headers, and an unhelpful error when it is unset.
-    for (const key of [undefined, "", "capy_key\nx-injected: 1"]) {
+  test("a missing key and a malformed key each get their own message, without calling Capy", async () => {
+    // Guards: a key with a newline reaching request headers, and a malformed key reported as unset.
+    const cases = [
+      [undefined, MISSING_KEY],
+      ["", MISSING_KEY],
+      ["capy_key\nx-injected: 1", MALFORMED_KEY],
+    ] as const;
+    for (const [key, expected] of cases) {
       const capy = fakeCapy(() => Response.json(null), key === undefined ? {} : { CAPY_API_KEY: key });
       const result = await capy.tools.getReview({ ...PULL, wait_seconds: 0 }, capy.signal);
-      expect(result).toEqual({ content: [{ type: "text", text: MISSING_KEY }], isError: true });
+      expect(result).toEqual({ content: [{ type: "text", text: expected }], isError: true });
       expect(capy.calls).toHaveLength(0);
     }
   });
@@ -267,8 +272,8 @@ describe("errors and key hygiene", () => {
 });
 
 describe("adoption", () => {
-  test("an already reviewed commit returns at once and says no credits were spent", async () => {
-    // Guards: agents re-running reviews because they believe every call costs credits.
+  test("joining a round that already exists says no credits were spent", async () => {
+    // Guards: a joined round reported to the person as a new charge.
     const capy = fakeCapy((req) =>
       req.method === "POST"
         ? Response.json({

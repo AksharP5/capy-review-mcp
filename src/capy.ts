@@ -77,7 +77,8 @@ export type Platform = {
 
 type Call = Platform & { key: string; deadline: number; signal: AbortSignal };
 
-// Every operation here is idempotent, so transient failures are retried until the deadline.
+// Reads and triage are idempotent, and a repeated start joins the round while it runs,
+// so transient failures are retried until the deadline.
 async function request<T extends z.ZodType>(call: Call, schema: T, path: string, body?: unknown): Promise<z.infer<T>> {
   for (;;) {
     let response: Response | undefined;

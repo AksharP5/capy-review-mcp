@@ -28,7 +28,7 @@ Results are plain text with the highest severity first, at most 12,000 character
 
 **What it does to the pull request.** Capy posts findings at or above the repository's posting threshold, medium by default, as review comments on GitHub. When a finding is marked `resolved` or `irrelevant`, Capy resolves the matching review thread.
 
-**Least privilege.** Capy keys have no per-key scopes, so this server's three tools are the only limit on what a key can do through it. It cannot start threads or machines or change settings. For the key itself, create a Capy service user with role `read_write`, the narrowest project access that works and a monthly spend cap, then mint the key for that user. The spend cap is what stops overage once review credits run out. In testing, a `read_write` service user limited to one project could read a review and join a running round. Whether it can start a new round is not yet tested.
+**Least privilege.** Capy keys have no per-key scopes, so this server's three tools are the only limit on what a key can do through it. It cannot start threads or machines or change settings. For the key itself, create a Capy service user with role `read_write`, the narrowest project access that works and a monthly spend cap, then mint the key for that user. The spend cap is what stops overage once review credits run out. In testing, a `read_write` service user limited to one project could start a review and read it.
 
 ## Install
 

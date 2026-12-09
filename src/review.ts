@@ -64,16 +64,22 @@ async function waitForRound(
   signal: AbortSignal,
   initial?: PullReviewState | null,
 ) {
-  let state = initial === undefined ? await api.getPull() : initial;
+  // Status 0 means a read ran out of time, so keep the last state and let the deadline check return pending.
+  const read = (last: PullReviewState | null | undefined) =>
+    api.getPull().catch((error: unknown) => {
+      if (error instanceof CapyApiError && error.status === 0) return last;
+      throw error;
+    });
+  let state = initial === undefined ? await read(undefined) : initial;
   for (;;) {
     const round = state?.rounds.find((r) => r.requestId === requestId);
     if ((round && SETTLED.has(round.status)) || platform.now() + POLL_INTERVAL_MS >= deadline) return { state, round };
     await platform.sleep(POLL_INTERVAL_MS, signal);
-    state = await api.getPull();
+    state = await read(state);
   }
 }
 
-const cap = (text: string) => (text.length > FIELD_CAP ? `${text.slice(0, FIELD_CAP)} [cut]` : text);
+const cap = (text: string) => (text.length > FIELD_CAP ? `${text.slice(0, FIELD_CAP).toWellFormed()} [cut]` : text);
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const rank = (f: Finding) => (f.kind === "issue" ? 0 : 4) + (SEVERITY_RANK[f.severity ?? ""] ?? 3);
 
@@ -84,14 +90,16 @@ function location(f: Finding) {
 }
 
 function findingText(f: Finding, full: boolean) {
-  const head = [`[${f.id}] ${f.severity ?? f.kind}`, f.category, f.confidence, location(f)].filter(Boolean).join(" · ");
+  const head = [`[${f.id}] ${f.severity ?? f.kind}`, f.category, f.confidence, cap(location(f) ?? "")]
+    .filter(Boolean)
+    .join(" · ");
   if (!full) return `${head} · ${cap(f.summary ?? "")}`;
   return [
     head,
     cap(f.summary ?? ""),
     f.detail && `Detail: ${cap(f.detail)}`,
     f.suggestion && `Suggestion: ${cap(f.suggestion)}`,
-    f.githubCommentUrl,
+    cap(f.githubCommentUrl ?? ""),
   ]
     .filter(Boolean)
     .join("\n");
@@ -122,7 +130,12 @@ function fenced(header: string, entries: string[], more = "") {
 }
 
 type Pull = { repo: string; pr_number: number };
-type Outcome = { requestId: string; state: PullReviewState | null; round: Round | undefined; adopted?: boolean };
+type Outcome = {
+  requestId: string;
+  state: PullReviewState | null | undefined;
+  round: Round | undefined;
+  adopted?: boolean | null | undefined;
+};
 
 function renderReview(
   { repo, pr_number }: Pull,
@@ -135,7 +148,7 @@ function renderReview(
   const info = [
     `Capy review of ${repo}#${pr_number}: ${status}. Round ${requestId}`,
     round?.tier && `tier ${round.tier}${credits ? ` (${plural(credits, "review credit")})` : ""}`,
-    adopted === true && "already reviewed at this commit, no new credits",
+    adopted === true && "reused existing round, no new credits",
     adopted === false && "new round",
   ];
   if (!round || !SETTLED.has(status)) {
@@ -154,11 +167,13 @@ function renderReview(
   const summary = [
     header,
     round.headSha && `Reviewed commit ${round.headSha.slice(0, 7)}. If your local HEAD differs, push and review again.`,
-    round.title && `Verdict: ${cap(round.title)}`,
     counts,
     open.length > 0 && "Next: fix or triage each open finding, push, then call review_pull_request again.",
   ];
-  const entries = open.map((f) => findingText(f, true));
+  const entries = [
+    ...(round.title ? [`Verdict: ${cap(round.title)}`] : []),
+    ...open.map((f) => findingText(f, true)),
+  ];
   return fenced(summary.filter(Boolean).join("\n"), entries, "Triage the ones above, then call get_review.");
 }
 
@@ -209,7 +224,7 @@ export function createTools(deps: Deps) {
       run(args, args.wait_seconds, signal, async (api, deadline) => {
         const { requestId, adopted } = await api.startReview(args.tier);
         const outcome = await waitForRound(api, deps, requestId, deadline, signal);
-        return renderReview(args, { requestId, adopted: adopted === true, ...outcome }, args.wait_seconds, deps.now());
+        return renderReview(args, { requestId, adopted, ...outcome }, args.wait_seconds, deps.now());
       }),
 
     getReview: (args: z.infer<typeof GetReviewInput>, signal: AbortSignal) =>

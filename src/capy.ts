@@ -43,10 +43,10 @@ const PullReviewState = z.object({
 const ReviewStarted = z.object({ requestId: z.string(), adopted: z.boolean().nullish() });
 
 const ErrorBody = z.object({
-  _tag: z.string(),
-  message: z.string(),
-  reason: z.string(),
-  retryAfterSeconds: z.number(),
+  _tag: z.string().optional().catch(undefined),
+  message: z.string().optional().catch(undefined),
+  reason: z.string().optional().catch(undefined),
+  retryAfterSeconds: z.number().optional().catch(undefined),
 });
 
 export const Tier = z.enum(["low", "medium", "high"]);
@@ -80,8 +80,10 @@ type Call = Platform & { key: string; deadline: number; signal: AbortSignal };
 // Every operation here is idempotent, so transient failures are retried until the deadline.
 async function request<T extends z.ZodType>(call: Call, schema: T, path: string, body?: unknown): Promise<z.infer<T>> {
   for (;;) {
-    const response = await call
-      .fetch(`${API}${path}`, {
+    let response: Response | undefined;
+    let json: unknown;
+    try {
+      response = await call.fetch(`${API}${path}`, {
         method: body === undefined ? "GET" : "POST",
         redirect: "error",
         headers: {
@@ -90,13 +92,21 @@ async function request<T extends z.ZodType>(call: Call, schema: T, path: string,
           ...(body !== undefined && { "content-type": "application/json" }),
         },
         ...(body !== undefined && { body: JSON.stringify(body) }),
-        signal: AbortSignal.any([call.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
-      })
-      .catch((cause: unknown) => {
-        if (call.signal.aborted) throw cause;
-        return undefined;
+        signal: AbortSignal.any([
+          call.signal,
+          AbortSignal.timeout(Math.max(1, Math.min(REQUEST_TIMEOUT_MS, call.deadline - call.now()))),
+        ]),
       });
-    const json: unknown = await response?.json().catch(() => undefined);
+      // An empty or HTML body is a SyntaxError and the status still says what happened;
+      // a body that fails mid-read is a dropped connection like any other.
+      json = await response.json().catch((error: unknown) => {
+        if (error instanceof SyntaxError) return undefined;
+        throw error;
+      });
+    } catch (cause) {
+      if (call.signal.aborted) throw cause;
+      response = undefined;
+    }
 
     let error: CapyApiError;
     let retryMs = RETRY_DELAY_MS;
@@ -107,7 +117,7 @@ async function request<T extends z.ZodType>(call: Call, schema: T, path: string,
       if (parsed.success) return parsed.data;
       throw new CapyApiError(response.status, "client/UnreadableResponse");
     } else {
-      const { _tag = "unknown", message, reason, retryAfterSeconds } = ErrorBody.partial().safeParse(json).data ?? {};
+      const { _tag = "unknown", message, reason, retryAfterSeconds } = ErrorBody.safeParse(json).data ?? {};
       const retryAfter =
         response.status === 429
           ? Math.max(1, (retryAfterSeconds ?? Number(response.headers.get("retry-after"))) || 1)
@@ -116,7 +126,7 @@ async function request<T extends z.ZodType>(call: Call, schema: T, path: string,
       if (retryAfter !== undefined) retryMs = retryAfter * 1000;
       else if (![502, 503, 504].includes(response.status)) throw error;
     }
-    if (call.now() + retryMs > call.deadline) throw error;
+    if (call.now() + retryMs >= call.deadline) throw error;
     await call.sleep(retryMs, call.signal);
   }
 }

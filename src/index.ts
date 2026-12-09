@@ -24,7 +24,7 @@ serveStdio(() => {
     "review_pull_request",
     {
       description:
-        "Ask Capy's review agent to review a GitHub pull request at its current head commit, wait up to wait_seconds (default 45), and return the open findings. Call it after you push a pull request or new commits, before you report it ready. Costs Capy review credits when it starts a new round: low 1, medium 5, high 10; without tier, the repository's Capy setting applies. A commit that was already reviewed is not reviewed again and costs nothing. Capy also posts findings as review comments on the pull request. The pull request must be open and not a draft. If the review is still running when the wait ends, call get_review.",
+        "Ask Capy's review agent to review a GitHub pull request at its current head commit, wait up to wait_seconds (default 45), and return the open findings. Call it after you push a pull request or new commits, before you report it ready. Costs Capy review credits when it starts a new round: low 1, medium 5, high 10; without tier, the repository's Capy setting applies. A commit that already has a review round reuses it and costs nothing. Capy also posts findings at or above the repository's posting threshold (medium by default) as review comments on the pull request. The pull request must be open and not a draft. If the review is still running when the wait ends, call get_review.",
       inputSchema: ReviewInput,
       annotations,
     },
@@ -46,7 +46,7 @@ serveStdio(() => {
     "triage_findings",
     {
       description:
-        "Set the status of Capy review findings by id. resolved: you fixed it and pushed. irrelevant: a false positive or not applicable; give a reason, and Capy will not flag it again. open: reopen. Capy resolves the matching review thread on GitHub.",
+        "Set the status of Capy review findings by id. resolved: you fixed it and pushed. irrelevant: a false positive or not applicable; give a reason, and Capy will not flag it again. open: reopen. Marking a finding resolved or irrelevant also resolves its review thread on GitHub.",
       inputSchema: TriageInput,
       annotations,
     },

@@ -14,17 +14,17 @@ The author is a Capy Ambassador and uses a complimentary Capy Max plan.
 | `get_review` | Reads the current round and its open findings. Waits the same way if the round is still running. | Never |
 | `triage_findings` | Marks findings `resolved`, `irrelevant` or `open`, with an optional reason. | Never |
 
-The loop an agent runs: push, call `review_pull_request`, fix the real findings, push again, mark the false positives `irrelevant`, review again. Capy keys each round to the pull request's head and base commits. Asking again for a commit that was already reviewed returns the existing round and costs nothing, so every call is safe to retry.
+The loop an agent runs: push, call `review_pull_request`, fix the real findings, push again, mark the false positives `irrelevant`, review again. Capy keys each round to the pull request's head and base commits. Asking again for a commit that already has a round returns that round and costs nothing, so every call is safe to retry.
 
-Results are plain text with the highest severity first, at most 12,000 characters. Finding text comes from the pull request, so it sits inside a randomly named tag that tells the agent to treat it as data.
+Results are plain text with the highest severity first, at most 12,000 characters. The verdict and the finding text derive from the pull request, so they sit inside a randomly named tag that tells the agent to treat them as data.
 
 ## Before you install
 
 **Bring your own key.** The server reads `CAPY_API_KEY` from its environment on each call. Create one in Capy under Settings, then API. Nothing in this repository grants access to anyone's Capy plan.
 
-**What it costs.** A low tier review uses 1 review credit, medium 5 and high 10. Without `tier`, the repository's Capy setting decides. Each plan includes a monthly allowance of review credits, and reviews past it bill your organization's Capy credits for model tokens and machine time. Every result states the tier and its credit cost.
+**What it costs.** A low tier review uses 1 review credit, medium 5 and high 10. Without `tier`, the repository's Capy setting decides. Each plan includes a monthly allowance of review credits, and reviews past it bill your organization's Capy credits for model tokens and machine time. A review result states the round's tier and credit cost once Capy reports them.
 
-**What it does to the pull request.** Capy posts its findings as review comments on GitHub. When a finding is marked `resolved` or `irrelevant`, Capy resolves the matching review thread.
+**What it does to the pull request.** Capy posts findings at or above the repository's posting threshold, medium by default, as review comments on GitHub. When a finding is marked `resolved` or `irrelevant`, Capy resolves the matching review thread.
 
 **Least privilege.** Capy keys have no per-key scopes, so this server's three tools are the only limit on what a key can do through it. It cannot start threads or machines or change settings. For the key itself, create a Capy service user with role `read_write`, the narrowest project access that works and a monthly spend cap, then mint the key for that user. The spend cap is what stops overage once review credits run out. Nobody has tested yet whether a service user limited to some projects can start reviews.
 

@@ -11,12 +11,14 @@ The author is a Capy Ambassador and uses a complimentary Capy Max plan.
 | Tool | What it does | Costs credits |
 | --- | --- | --- |
 | `review_pull_request` | Starts a review of the pull request's current head commit, waits up to `wait_seconds` seconds, 45 by default and 600 at most, and returns the open findings. | Yes, when it starts a new round |
-| `get_review` | Reads the current round and its open findings. Waits the same way if the round is still running. | Never |
+| `get_review` | Reads the latest round's status and every open finding on the pull request, from any round. Waits the same way if the round is still running. | Never |
 | `triage_findings` | Marks findings `resolved`, `irrelevant` or `open`, with an optional reason. | Never |
 
-The loop an agent runs: push, call `review_pull_request`, fix the real findings, push again, mark the false positives `irrelevant`, review again. Capy keys each round to the pull request's head and base commits. Asking again for a commit that already has a round returns that round and costs nothing, so every call is safe to retry.
+The loop an agent runs: push, call `review_pull_request`, fix the real findings, push again, mark the false positives `irrelevant`, review again. Call `review_pull_request` once per pushed commit. While a round is running, another call joins it and costs nothing. Once the round has finished, another call for the same commit starts a new round and is charged again, so read a finished review with `get_review`. That is what Capy did in testing on 2026-12-09 with `tier` set; its API reference says a repeated start returns the existing round.
 
-Results are plain text with the highest severity first, at most 12,000 characters. The verdict and the finding text derive from the pull request, so they sit inside a randomly named tag that tells the agent to treat them as data.
+In that testing a low tier round on a small pull request took 2 to 4 minutes. With the default 45 second wait, `review_pull_request` usually returns while the review is still running, and `get_review` picks up the result.
+
+Results are plain text with the highest severity first, at most 12,000 characters. Open findings from earlier rounds stay listed until their status changes. Capy also leaves notes, which name no defect; they are listed after the issues. The verdict and the finding text derive from the pull request, so they sit inside a randomly named tag that tells the agent to treat them as data.
 
 ## Before you install
 
@@ -26,7 +28,7 @@ Results are plain text with the highest severity first, at most 12,000 character
 
 **What it does to the pull request.** Capy posts findings at or above the repository's posting threshold, medium by default, as review comments on GitHub. When a finding is marked `resolved` or `irrelevant`, Capy resolves the matching review thread.
 
-**Least privilege.** Capy keys have no per-key scopes, so this server's three tools are the only limit on what a key can do through it. It cannot start threads or machines or change settings. For the key itself, create a Capy service user with role `read_write`, the narrowest project access that works and a monthly spend cap, then mint the key for that user. The spend cap is what stops overage once review credits run out. Nobody has tested yet whether a service user limited to some projects can start reviews.
+**Least privilege.** Capy keys have no per-key scopes, so this server's three tools are the only limit on what a key can do through it. It cannot start threads or machines or change settings. For the key itself, create a Capy service user with role `read_write`, the narrowest project access that works and a monthly spend cap, then mint the key for that user. The spend cap is what stops overage once review credits run out. In testing, a `read_write` service user limited to one project could read a review and join a running round. Whether it can start a new round is not yet tested.
 
 ## Install
 
@@ -86,7 +88,7 @@ Ask an agent to add an MCP server named `capy-review` with command `npx` and arg
 One line in a project's `AGENTS.md` makes agents use it:
 
 ```
-Before reporting a pull request ready, run review_pull_request and clear its high and medium findings.
+After each push to a pull request, run review_pull_request once, and clear its high and medium findings before reporting it ready.
 ```
 
 ## Capy in T3 Code

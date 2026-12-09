@@ -4,8 +4,6 @@ Unofficial community project. Not made, endorsed or supported by Capy (Scrapybar
 
 An MCP server that lets a coding agent ask Capy's review agent to review a GitHub pull request, wait for the result, read the findings and triage them. It works with any MCP client, including Claude Code, Codex, Cursor and T3 Code.
 
-The author is a Capy Ambassador and uses a complimentary Capy Max plan.
-
 ## Tools
 
 | Tool | What it does | Costs credits |

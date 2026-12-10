@@ -127,6 +127,8 @@ bun test
 bun run build
 ```
 
+Releases are cut by Release Please from Conventional Commit messages (`fix:` for a patch, `feat:` for a minor version) and published to npm from GitHub Actions with provenance.
+
 Bun is the dev toolchain only. `src/` uses Node APIs, and the typecheck fails if it uses a Bun API. The tests run against a fake Capy, and one test starts `node dist/index.js` and speaks MCP to it over stdio.
 
 Built only from Capy's public documentation and `openapi.json` as of 2026-12-09. Capy's Terms of Service govern use of its API.

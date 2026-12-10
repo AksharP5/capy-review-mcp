@@ -2,6 +2,8 @@
 
 Unofficial community project. Not made, endorsed or supported by Capy (Scrapybara, Inc.) or by T3 Tools, Inc.
 
+Disclosure: I'm a Capy Ambassador and get Capy Max free.
+
 An MCP server that lets a coding agent ask Capy's review agent to review a GitHub pull request, wait for the result, read the findings and triage them. It works with any MCP client, including Claude Code, Codex, Cursor and T3 Code.
 
 ## Tools

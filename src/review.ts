@@ -35,7 +35,7 @@ const waitSeconds = z
   .min(0)
   .max(MAX_WAIT_S)
   .default(DEFAULT_WAIT_S)
-  .describe(`Seconds to wait for the review to finish, 0 to ${MAX_WAIT_S}.`);
+  .describe("Seconds to wait for the review to finish.");
 
 export const ReviewInput = z.object({
   ...target,

@@ -38,5 +38,8 @@
   },
   "prettier": {
     "printWidth": 120
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

@@ -129,11 +129,12 @@ These come from Capy's public API as of 2026-12-09.
 ```sh
 bun install --frozen-lockfile
 bun run typecheck
+bun run lint
 bun test
 bun run build
 ```
 
-Releases are cut by Release Please from Conventional Commit messages (`fix:` for a patch, `feat:` for a minor version) and published to npm from GitHub Actions with provenance.
+Releases are cut by Release Please from Conventional Commit messages (`fix:` for a patch, `feat:` for a minor version) and published to npm from GitHub Actions with provenance. CI checks every pull request for a Conventional Commit title, a branch name of at most three hyphenated words, and no emojis, `Co-authored-by` trailers or AI attribution in the title, description or commits.
 
 Bun is the dev toolchain only. `src/` uses Node APIs, and the typecheck fails if it uses a Bun API. The tests run against a fake Capy, and one test starts `node dist/index.js` and speaks MCP to it over stdio.
 

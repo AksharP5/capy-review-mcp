@@ -10,6 +10,9 @@
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "allowUnreachableCode": false,
     "verbatimModuleSyntax": true,
     "noEmit": true,
     "skipLibCheck": true

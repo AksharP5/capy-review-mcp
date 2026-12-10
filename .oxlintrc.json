@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": { "correctness": "off" },
+  "plugins": ["typescript", "eslint", "import"],
+  "rules": {
+    "typescript/no-explicit-any": "error",
+    "typescript/consistent-type-imports": ["error", { "disallowTypeAnnotations": true }],
+    "import/no-namespace": "error",
+    "eslint/no-else-return": ["error", { "allowElseIf": false }],
+    "eslint/prefer-const": "error",
+    "eslint/no-empty": "error"
+  }
+}

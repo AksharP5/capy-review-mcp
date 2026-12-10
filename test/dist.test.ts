@@ -84,6 +84,20 @@ describe("built artifact", () => {
     expect(stderr).toBe("");
   });
 
+  test("the npm package ships the bundle, README, LICENSE and package.json, and nothing else", () => {
+    // Guards: a `files` change that drops dist or publishes sources, tests or scratch files.
+    const pack = Bun.spawnSync(["npm", "pack", "--dry-run", "--json", "--ignore-scripts"], { cwd: root });
+    const [packed] = z
+      .array(z.object({ files: z.array(z.object({ path: z.string() })) }))
+      .parse(JSON.parse(pack.stdout.toString()));
+    expect(packed?.files.map((f) => f.path).toSorted()).toEqual([
+      "LICENSE",
+      "README.md",
+      "dist/index.js",
+      "package.json",
+    ]);
+  });
+
   test("the README's tool table names every registered tool, and every name it mentions is real", () => {
     // Guards: a tool, parameter, enum value, default or bound that changes in code but not in the README.
     const { tools } = ToolList.parse(session.responses.get(2)?.result);

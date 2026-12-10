@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { EMOJI } from "../scripts/check-pr.ts";
+import { EMOJI, TYPOGRAPHY } from "../scripts/check-pr.ts";
 import { version } from "../package.json" with { type: "json" };
 import manifest from "../.release-please-manifest.json" with { type: "json" };
 
@@ -9,11 +9,15 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const readme = readFileSync(`${root}README.md`, "utf8");
 
 describe("repository text", () => {
-  test("no tracked file contains an emoji", () => {
-    // Guards: emojis slipping into code, docs or workflows.
+  test("no tracked file contains an emoji, an em dash or a curly quote", () => {
+    // Guards: emojis and AI-style typography slipping into code, tool text, docs or workflows.
     const files = Bun.spawnSync(["git", "ls-files", "-z"], { cwd: root }).stdout.toString().split("\0").filter(Boolean);
     expect(files.length).toBeGreaterThan(0);
-    expect(files.filter((file) => EMOJI.test(readFileSync(`${root}${file}`, "utf8")))).toEqual([]);
+    const offending = files.filter((file) => {
+      const text = readFileSync(`${root}${file}`, "utf8");
+      return EMOJI.test(text) || TYPOGRAPHY.test(text);
+    });
+    expect(offending).toEqual([]);
   });
 
   test("every README install pin is the package version and sits where Release Please rewrites it", () => {

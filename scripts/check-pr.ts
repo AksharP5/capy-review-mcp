@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { z } from "zod";
 
 export const EMOJI = /\p{Emoji_Presentation}|\p{Extended_Pictographic}\uFE0F/u;
+export const TYPOGRAPHY = /[\u2014\u2018\u2019\u201C\u201D]/;
 const TITLE = /^(feat|fix|docs|style|refactor|test|chore|perf|ci|build|revert)(\([\w.-]+\))?!?: \S/;
 const BRANCH = /^[a-z0-9]+(-[a-z0-9]+){0,2}$/;
 const ATTRIBUTION =
@@ -33,6 +34,8 @@ export function pullRequestProblems({ title, body, branch, commits }: PullReques
       `Branch "${branch}" should be at most three lowercase words joined by hyphens, with no slashes.`,
     ...texts.flatMap(({ where, text }) => [
       EMOJI.test(text) && `The ${where} contains an emoji.`,
+      TYPOGRAPHY.test(text) && `The ${where} contains an em dash or a curly quote.`,
+      text.includes("file://") && `The ${where} links a local file, which reviewers cannot open.`,
       ATTRIBUTION.test(text) && `The ${where} contains a Co-authored-by trailer or an AI attribution footer.`,
     ]),
   ].filter((problem) => typeof problem === "string");

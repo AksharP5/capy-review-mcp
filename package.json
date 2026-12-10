@@ -26,6 +26,7 @@
   "scripts": {
     "build": "bun build src/index.ts --target=node --outfile=dist/index.js && chmod 755 dist/index.js",
     "typecheck": "tsc -p . && tsc -p test",
+    "lint": "oxlint",
     "test": "bun test",
     "prepack": "bun run build"
   },
@@ -33,6 +34,7 @@
     "@modelcontextprotocol/server": "2.5.0",
     "@types/bun": "1.4.5",
     "@types/node": "22.20.7",
+    "oxlint": "1.97.0",
     "typescript": "7.0.2",
     "zod": "4.6.7"
   },

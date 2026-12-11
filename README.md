@@ -12,9 +12,9 @@ An MCP server that lets a coding agent ask Capy's review agent to review a GitHu
 | `get_review` | Reads the latest round's status and every open finding on the pull request, from any round. Waits the same way if the round is still running. | Never |
 | `triage_findings` | Marks findings `resolved`, `irrelevant` or `open`, with an optional reason. | Never |
 
-The loop an agent runs: push, call `review_pull_request`, fix the real findings, push again, mark the false positives `irrelevant`, review again. Call `review_pull_request` once per pushed commit. While a round is running, another call joins it and costs nothing. Once the round has finished, another call for the same commit starts a new round and is charged again, so read a finished review with `get_review`. That is what Capy did in testing on 2026-12-09 with `tier` set; its API reference says a repeated start returns the existing round.
+The loop an agent runs: push, call `review_pull_request`, fix the real findings, push again, mark the false positives `irrelevant`, review again. Call `review_pull_request` once per pushed commit. While a round is running, another call joins it and costs nothing. Once the round has finished, another call for the same commit starts a new round and is charged again, so read a finished review with `get_review`.
 
-In that testing a low tier round on a small pull request took 2 to 4 minutes. With the default 45 second wait, `review_pull_request` usually returns while the review is still running, and `get_review` picks up the result.
+A low tier round on a small pull request takes 2 to 4 minutes, so with the default 45 second wait `review_pull_request` usually returns while the review is still running, and `get_review` picks up the result.
 
 Results are plain text with the highest severity first, at most 12,000 characters. Open findings from earlier rounds stay listed until their status changes. Capy also leaves notes, which name no defect; they are listed after the issues. The verdict and the finding text derive from the pull request, so they sit inside a randomly named tag that tells the agent to treat them as data.
 
@@ -26,7 +26,7 @@ Results are plain text with the highest severity first, at most 12,000 character
 
 **What it does to the pull request.** Capy posts findings at or above the repository's posting threshold, medium by default, as review comments on GitHub. When a finding is marked `resolved` or `irrelevant`, Capy resolves the matching review thread.
 
-**Least privilege.** Capy keys have no per-key scopes, so this server's three tools are the only limit on what a key can do through it. It cannot start threads or machines or change settings. For the key itself, create a Capy service user with role `read_write`, the narrowest project access that works and a monthly spend cap, then mint the key for that user. The spend cap is what stops overage once review credits run out. In testing, a `read_write` service user limited to one project could start a review and read it.
+**Least privilege.** Capy keys have no per-key scopes, so this server's three tools are the only limit on what a key can do through it. It cannot start threads or machines or change settings. For the key itself, create a Capy service user with role `read_write`, the narrowest project access that works and a monthly spend cap, then mint the key for that user. The spend cap is what stops overage once review credits run out.
 
 <!-- x-release-please-start-version -->
 
@@ -93,21 +93,6 @@ One line in a project's `AGENTS.md` makes agents use it:
 After each push to a pull request, run review_pull_request once, and clear its high and medium findings before reporting it ready.
 ```
 
-## Capy in T3 Code
-
-This server covers reviews only. Two community packages by yazcaleb handle Capy threads:
-
-| Want | Use | T3 Code setup |
-| --- | --- | --- |
-| Capy as a model provider on cloud machines | `capy-acp@0.3.1` | Settings, Providers, Add provider, Show more, Local ACP command: `npx` with args `-y`, `capy-acp@0.3.1`. Environment: `CAPY_API_KEY` (sensitive), `CAPY_ACP_WORKSPACE=cloud`. No Capy device needed. |
-| Capy working on a folder on your machine | `capy-acp@0.3.1`, second instance | Same command without `CAPY_ACP_WORKSPACE`. Needs the Capy desktop app or `capy dock` on the machine, with the repository's folder linked. T3 Code usually starts threads in its own worktrees, which Capy refuses as unlinked; add `CAPY_ACP_ALLOW_WORKTREE_FALLBACK=1` and Capy works in a new worktree of the linked folder instead. Costs no machine minutes. |
-| Any agent hands work to a Capy thread | `capy-mcp-server@0.1.1` | `mcpServers.capy`: `npx -y capy-mcp-server@0.1.1`, env `CAPY_API_KEY`. |
-| Capy reviews the pull requests agents open | `capy-review-mcp` | `mcpServers.capy-review`, as above. |
-
-Use `capy-acp` when you want to pick Capy as the agent for a thread. Use `capy-mcp-server` when another agent should start a Capy thread and follow it. Use this server when an agent should get its pull request reviewed. If you are writing a script that needs the whole Capy API, `@mlhacks/capy-mcp` exposes every endpoint as a tool. That is too many tools to load into an agent's context, but fine for scripts.
-
-Cloud threads only run on GitHub repositories that belong to a Capy project. From any other repository, `capy-acp` answers "Open a project". Give each repository its own project: a thread is started with the project, not the repository, so a cloud machine for a project with several repositories clones all of them and the agent has to guess which one you meant. In testing on 2026-12-09, a thread in a 12-repository project took about 2 minutes to start; the same thread in a one-repository project answered in 18 seconds. Projects can only be created in Capy's web app; the API lists them but cannot create or edit them.
-
 ## Limits
 
 These come from Capy's public API as of 2026-12-09.
@@ -115,7 +100,6 @@ These come from Capy's public API as of 2026-12-09.
 - The API takes no review instructions. Commenting `@capy review <text>` on the pull request does.
 - The API does not report how many review credits remain.
 - There is no documented way to review without posting to GitHub.
-- Keys have no per-key scopes.
 - There is no review event stream, so the server polls every 5 seconds while it waits.
 
 ## Security
@@ -136,9 +120,7 @@ bun run build
 
 Releases are cut by Release Please from Conventional Commit messages (`fix:` for a patch, `feat:` for a minor version) and published to npm from GitHub Actions with provenance. CI checks every pull request for a Conventional Commit title, a branch name of at most three hyphenated words, and no emojis, `Co-authored-by` trailers or AI attribution in the title, description or commits.
 
-Bun is the dev toolchain only. `src/` uses Node APIs, and the typecheck fails if it uses a Bun API. The tests run against a fake Capy, and one test starts `node dist/index.js` and speaks MCP to it over stdio.
-
-Built only from Capy's public documentation and `openapi.json` as of 2026-12-09. Capy's Terms of Service govern use of its API.
+Bun is the dev toolchain only; `src/` uses Node APIs, and the typecheck fails if it uses a Bun API.
 
 ## License
 
